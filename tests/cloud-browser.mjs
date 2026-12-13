@@ -31,6 +31,7 @@ try {
     if (url.origin !== origin) return route.abort();
     if (url.pathname.startsWith("/api/")) {
       url.searchParams.set("endpoint", url.pathname.slice(5));
+      url.searchParams.set("path", url.pathname.slice(5));
       url.pathname = "/api/handler";
       const request = new Request(url, {
         method: r.method(),

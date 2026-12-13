@@ -5,8 +5,36 @@ import { randomUUID, X509Certificate } from "node:crypto";
 import { supabaseCA } from "./cloud/supabase-ca.ts";
 import { PGlite } from "@electric-sql/pglite";
 import { cloudApp } from "./cloud/app.ts";
+import { dispatch } from "./cloud/dispatch.ts";
+import { filters } from "./report.ts";
 import { settings } from "./cloud/runtime.ts";
 import { databaseDiagnostic } from "./cloud/diagnostic.ts";
+
+test("Rewrite Vercel menghapus parameter rute dan mempertahankan filter ketat", () => {
+  for (const pathname of ["state", "handler"]) {
+    const req = dispatch(
+      new Request(
+        "https://example.test/api/" +
+          pathname +
+          "?month=2026-12&endpoint=state&path=state",
+      ),
+    );
+    const url = new URL(req.url);
+    assert.equal(url.pathname, "/api/state");
+    assert.deepEqual(filters.parse(Object.fromEntries(url.searchParams)), {
+      month: "2026-12",
+      page: 0,
+    });
+  }
+  const req = dispatch(
+    new Request(
+      "https://example.test/api/handler?endpoint=export&path=export&q=kopi&extra=1",
+    ),
+  );
+  const url = new URL(req.url);
+  assert.equal(url.searchParams.get("q"), "kopi");
+  assert.throws(() => filters.parse(Object.fromEntries(url.searchParams)));
+});
 
 test("CA Supabase resmi untuk TLS PostgreSQL", () => {
   const root = new X509Certificate(supabaseCA);
