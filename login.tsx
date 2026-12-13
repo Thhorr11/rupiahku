@@ -11,7 +11,7 @@ export function Brand() {
     </div>
   );
 }
-export function Login({ setup }: { setup: boolean }) {
+export function Login({ setup, cloud }: { setup: boolean; cloud?: boolean }) {
   const [busy, wait] = useState(false);
   const [error, err] = useState(""),
     [visible, show] = useState(false);
@@ -113,7 +113,11 @@ export function Login({ setup }: { setup: boolean }) {
             if (busy) return;
             wait(true);
             try {
-              await api("login", { setup, password: f.get("password") });
+              await api("login", {
+                setup,
+                ...(cloud ? { email: f.get("email") } : {}),
+                password: f.get("password"),
+              });
               location.reload();
             } catch (x) {
               wait(false);
@@ -130,15 +134,29 @@ export function Login({ setup }: { setup: boolean }) {
               ? "Lindungi catatan keuanganmu di perangkat ini."
               : "Masuk untuk melihat keuanganmu."}
           </p>
+          {cloud && (
+            <label>
+              Email pemilik
+              <input
+                type="email"
+                name="email"
+                autoComplete="username"
+                required
+                maxLength={254}
+              />
+            </label>
+          )}
           <label>
             Kata sandi
             <div className="field">
               <input
                 type={visible ? "text" : "password"}
                 name="password"
-                placeholder="Minimal 10 karakter"
+                placeholder={
+                  cloud ? "Kata sandi akun Rupiahku" : "Minimal 10 karakter"
+                }
                 required
-                minLength={10}
+                minLength={cloud ? 1 : 10}
                 maxLength={128}
                 autoComplete={setup ? "new-password" : "current-password"}
               />
@@ -167,7 +185,11 @@ export function Login({ setup }: { setup: boolean }) {
           <button disabled={busy} className="primary">
             {setup ? "Mulai sekarang" : "Masuk"} <ArrowRight size={18} />
           </button>
-          <small>Data tersimpan lokal di komputer ini.</small>
+          <small>
+            {cloud
+              ? "Rupiahku online · Supabase"
+              : "Data tersimpan lokal di komputer ini."}
+          </small>
         </form>
       </section>
     </main>

@@ -259,7 +259,29 @@ export function applyPlan(
   seq: number,
   s: Planning,
 ) {
+  const changes: Statement[] = [];
+  const id = planChanges(
+    changes,
+    db.prepare("select id from category").all() as { id: number }[],
+    d,
+    seq,
+    s,
+  );
+  for (const { sql, args } of changes) db.prepare(sql).run(...args);
+  return id;
+}
+export type Statement = { sql: string; args: (string | number | null)[] };
+export function planChanges(
+  changes: Statement[],
+  categories: { id: number }[],
+  d: PlanCommand,
+  seq: number,
+  s: Planning,
+) {
   const day = today();
+  function emit(sql: string, ...args: Statement["args"]) {
+    changes.push({ sql, args });
+  }
   function cash(
     source: number,
     wallet: number,
@@ -286,25 +308,26 @@ export function applyPlan(
       category,
       ...parts,
     };
-    db.prepare("INSERT INTO revision VALUES(?,1,?,?)").run(
+    emit(
+      "INSERT INTO revision VALUES(?,1,?,?)",
       seq,
       seq,
       JSON.stringify(item),
     );
-    db.prepare("INSERT INTO entry VALUES(?,1,?,?)").run(
+    emit(
+      "INSERT INTO entry VALUES(?,1,?,?)",
       seq,
       wallet,
       incoming ? amount : -amount,
     );
   }
   function reverse(id: number) {
-    db.prepare("INSERT INTO revision VALUES(?,2,?,NULL)").run(id, seq);
+    emit("INSERT INTO revision VALUES(?,2,?,NULL)", id, seq);
   }
   if (d.action === "goal.create" || d.action === "obligation.create") {
     const goal = d.action === "goal.create";
-    db.prepare(
+    emit(
       "INSERT INTO plan(id,kind,name,amount,date,deadline,note,wallet,version) VALUES(?,?,?,?,?,?,?,?,1)",
-    ).run(
       seq,
       goal ? "saving" : d.kind,
       d.name,
@@ -320,11 +343,15 @@ export function applyPlan(
         "Periksa metode, wallet dan tanggal.",
       );
       generate(d).forEach((x, i) =>
-        db
-          .prepare(
-            "INSERT INTO due(plan,n,date,principal,interest,fee) VALUES(?,?,?,?,?,?)",
-          )
-          .run(seq, i + 1, x.date, x.principal, x.interest, x.fee),
+        emit(
+          "INSERT INTO due(plan,n,date,principal,interest,fee) VALUES(?,?,?,?,?,?)",
+          seq,
+          i + 1,
+          x.date,
+          x.principal,
+          x.interest,
+          x.fee,
+        ),
       );
       if (d.wallet)
         cash(seq, d.wallet, d.date, d.amount, d.kind === "debt", d.name, {
@@ -354,7 +381,8 @@ export function applyPlan(
       s.funds.some((x) => x.id === wallet),
       "Wallet tidak ditemukan.",
     );
-    db.prepare("INSERT INTO reserve_event VALUES(?,?,?,?,?,?)").run(
+    emit(
+      "INSERT INTO reserve_event VALUES(?,?,?,?,?,?)",
       seq,
       wallet,
       bill ? null : parent,
@@ -366,13 +394,18 @@ export function applyPlan(
   switch (d.action) {
     case "goal.update":
       check(goal, "Pilih tabungan.");
-      db.prepare(
+      emit(
         "UPDATE plan SET name=?,amount=?,deadline=?,note=? WHERE id=?",
-      ).run(d.name, d.amount, d.deadline ?? null, d.note, p.id);
+        d.name,
+        d.amount,
+        d.deadline ?? null,
+        d.note,
+        p.id,
+      );
       break;
     case "goal.archive":
       check(goal && !p.reserved, "Lepas seluruh alokasi dahulu.");
-      db.prepare("UPDATE plan SET closed=1 WHERE id=?").run(p.id);
+      emit("UPDATE plan SET closed=1 WHERE id=?", p.id);
       break;
     case "reserve.allocate":
     case "reserve.release":
@@ -411,7 +444,7 @@ export function applyPlan(
     }
     case "goal.spend":
       check(
-        goal && db.prepare("SELECT 1 FROM category WHERE id=?").get(d.category),
+        goal && categories.some((c) => c.id === d.category),
         "Periksa tabungan dan kategori.",
       );
       reserve(d.wallet, -d.amount);
@@ -448,16 +481,17 @@ export function applyPlan(
             "Tagihan terbayar terkunci.",
             "VERSION_CONFLICT",
           );
-          db.prepare(
+          emit(
             "UPDATE due SET date=?,principal=?,interest=?,fee=? WHERE id=?",
-          ).run(y.date, y.principal, y.interest, y.fee, x.id);
+            y.date,
+            y.principal,
+            y.interest,
+            y.fee,
+            x.id,
+          );
         });
       }
-      db.prepare("UPDATE plan SET name=?,note=? WHERE id=?").run(
-        d.name,
-        d.note,
-        p.id,
-      );
+      emit("UPDATE plan SET name=?,note=? WHERE id=?", d.name, d.note, p.id);
       break;
     case "obligation.cancel":
       check(
@@ -467,7 +501,7 @@ export function applyPlan(
         "VERSION_CONFLICT",
       );
       if (p.wallet) reverse(p.id);
-      db.prepare("UPDATE plan SET closed=1 WHERE id=?").run(p.id);
+      emit("UPDATE plan SET closed=1 WHERE id=?", p.id);
       break;
     case "payment.record": {
       check(due && d.date >= p.date, "Periksa tagihan dan tanggal pencatatan.");
@@ -486,9 +520,8 @@ export function applyPlan(
         p.name,
         parts,
       );
-      db.prepare(
+      emit(
         "INSERT INTO payment(id,due,wallet,date,principal,interest,fee,used) VALUES(?,?,?,?,?,?,?,?)",
-      ).run(
         seq,
         due.id,
         d.wallet,
@@ -515,7 +548,8 @@ export function applyPlan(
         );
       }
       if (x.used) reserve(x.wallet, x.used, x.due, x.id);
-      db.prepare("UPDATE payment SET cancel=?,reason=? WHERE id=?").run(
+      emit(
+        "UPDATE payment SET cancel=?,reason=? WHERE id=?",
         seq,
         d.reason,
         x.id,
@@ -523,6 +557,6 @@ export function applyPlan(
       break;
     }
   }
-  db.prepare("UPDATE plan SET version=version+1 WHERE id=?").run(p.id);
+  emit("UPDATE plan SET version=version+1 WHERE id=?", p.id);
   return p.id;
 }

@@ -571,14 +571,18 @@ async function boot() {
   const root = createRoot(document.getElementById("root")!);
   root.render(<p role="status">Memuat Rupiahku…</p>);
   try {
-    const status = await api<{ active: boolean; setup: boolean }>("status");
+    const status = await api<{
+      active: boolean;
+      setup: boolean;
+      cloud?: boolean;
+    }>("status");
     root.render(
       status.active ? (
         <Dashboard
           initial={await api<View>("state?month=" + today().slice(0, 7))}
         />
       ) : (
-        <Login setup={status.setup} />
+        <Login setup={status.setup} cloud={status.cloud} />
       ),
     );
   } catch {

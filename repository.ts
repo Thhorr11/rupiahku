@@ -1,3 +1,4 @@
+import { defaults } from "./categories.ts";
 import { DatabaseSync } from "node:sqlite";
 import { today, type State, type Wallet, type Category } from "./domain.ts";
 export function repository(db: DatabaseSync) {
@@ -19,16 +20,7 @@ export function repository(db: DatabaseSync) {
       string | undefined;
   const set = (k: string, v: string) =>
     db.prepare("INSERT OR REPLACE INTO config VALUES(?,?)").run(k, v);
-  for (const [n, k] of [
-    ["Tanpa kategori", ""],
-    ["Makanan", "nasi, kopi, makan, bakso, sarapan"],
-    ["Transportasi", "bensin, ojek, tol, parkir"],
-    ["Belanja", "belanja, baju"],
-    ["Tagihan", "listrik, internet, pulsa"],
-    ["Kesehatan", "obat, dokter"],
-    ["Pendidikan", "buku, kuliah"],
-    ["Pendapatan", "gaji, uang bulanan, bonus"],
-  ])
+  for (const [n, k] of defaults)
     db.prepare("INSERT OR IGNORE INTO category(name,keywords) VALUES(?,?)").run(
       n,
       k,
