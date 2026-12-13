@@ -1,0 +1,34 @@
+{
+  "name": "ai-personal-finance-tracker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "start": "tsx server.ts",
+    "test": "tsx --test test.ts regression.ts finance.test.ts",
+    "benchmark": "node benchmark.mjs",
+    "dev": "npm run build && npm start",
+    "simulate": "node backup.mjs simulate",
+    "migrate": "node backup.mjs apply",
+    "restore": "node backup.mjs restore",
+    "backup": "node backup.mjs"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^5.0.2",
+    "lucide-react": "^1.91.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.16",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "playwright-core": "^1.66.0",
+    "prettier": "^3.10.2",
+    "typescript": "^7.0.2",
+    "vite": "^7.3.8"
+  }
+}
